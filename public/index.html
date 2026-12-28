@@ -38,24 +38,25 @@
   <div class="result" id="resultBox" hidden></div>
 
   <script>
-    const roomsBox = document.getElementById('roomsBox');
-    const resultBox = document.getElementById('resultBox');
+  const roomsBox = document.getElementById('roomsBox');
+const resultBox = document.getElementById('resultBox');
 
-    document.getElementById('checkBtn').addEventListener('click', async () => {
-      const checkIn = document.getElementById('checkIn').value;
-      const checkOut = document.getElementById('checkOut').value;
-const res = await fetch('/api/availability?checkIn=' + encodeURIComponent(checkIn) + '&checkOut=' + encodeURIComponent(checkOut));
-      if (!res.ok) return alert(data.error || '查詢失敗');
+document.getElementById('checkBtn').addEventListener('click', async () => {
+  const checkIn = document.getElementById('checkIn').value;
+  const checkOut = document.getElementById('checkOut').value;
+  const res = await fetch('/api/availability?checkIn=' + encodeURIComponent(checkIn) + '&checkOut=' + encodeURIComponent(checkOut));
+  const data = await res.json();
+  if (!res.ok) return alert(data.error || '查詢失敗');
 
-      roomsBox.innerHTML = data.rooms.map((r) => `
-       roomsBox.innerHTML = data.rooms.map(function (r) {
-        var disabled = r.available ? '' : ' disabled';
-        var status = r.available ? '可訂' : '已滿';
-        return '<label class="room-item">' +
-          '<input type="checkbox" class="room-cb" value="' + r.id + '"' + disabled + ' /> ' +
-          r.name + '（' + status + '）' +
-          '</label>';
-      }).join('');
+  roomsBox.innerHTML = data.rooms.map((r) => {
+    const disabled = r.available ? '' : ' disabled';
+    const status = r.available ? '可訂' : '已滿';
+    return '<label class="room-item">' +
+      '<input type="checkbox" class="room-cb" value="' + r.id + '"' + disabled + ' /> ' +
+      r.name + '（' + status + '）' +
+      '</label>';
+  }).join('');
+});
     document.getElementById('bookingForm').addEventListener('submit', async (e) => {
       e.preventDefault();
       const roomIds = [...document.querySelectorAll('.room-cb:checked')].map((el) => Number(el.value));
