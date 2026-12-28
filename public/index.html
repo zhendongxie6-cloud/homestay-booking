@@ -44,18 +44,18 @@
     document.getElementById('checkBtn').addEventListener('click', async () => {
       const checkIn = document.getElementById('checkIn').value;
       const checkOut = document.getElementById('checkOut').value;
-      const res = await fetch(`/api/availability?checkIn=${checkIn}&checkOut=${checkOut}`);
-      const data = await res.json();
+const res = await fetch('/api/availability?checkIn=' + encodeURIComponent(checkIn) + '&checkOut=' + encodeURIComponent(checkOut));
       if (!res.ok) return alert(data.error || '查詢失敗');
 
       roomsBox.innerHTML = data.rooms.map((r) => `
-        <label class="room-item">
-          <input type="checkbox" class="room-cb" value="${r.id}" ${r.available ? '' : 'disabled'} />
-          ${r.name}（${r.available ? '可訂' : '已滿'}｜平 $${r.weekday_price} / 假 $${r.weekend_price}）
-        </label>
-      `).join('');
-    });
-
+       roomsBox.innerHTML = data.rooms.map(function (r) {
+        var disabled = r.available ? '' : ' disabled';
+        var status = r.available ? '可訂' : '已滿';
+        return '<label class="room-item">' +
+          '<input type="checkbox" class="room-cb" value="' + r.id + '"' + disabled + ' /> ' +
+          r.name + '（' + status + '）' +
+          '</label>';
+      }).join('');
     document.getElementById('bookingForm').addEventListener('submit', async (e) => {
       e.preventDefault();
       const roomIds = [...document.querySelectorAll('.room-cb:checked')].map((el) => Number(el.value));
