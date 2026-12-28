@@ -82,16 +82,18 @@ app.get('/api/availability', async (req, res) => {
       [dates]
     );
 
-   const bookedSet = new Set(
-  bookedRes.rows.map(
-    (r) => ${r.room_id}_${new Date(r.stay_date).toISOString().slice(0, 10)}
-  )
+const bookedSet = new Set(
+  bookedRes.rows.map(function (r) {
+    const day = new Date(r.stay_date).toISOString().slice(0, 10);
+    return String(r.room_id) + '_' + day;
+  })
 );
-
-    const rooms = roomsRes.rows.map((room) => {
-      const available = dates.every((dt) => !bookedSet.has(`${room.id}_${dt}`));
-      return { ...room, available };
-    });
+   const rooms = roomsRes.rows.map(function (room) {
+  const available = dates.every(function (dt) {
+    return !bookedSet.has(String(room.id) + '_' + dt);
+  });
+  return Object.assign({}, room, { available: available });
+});
 
     const wholeHouseAvailable = rooms
       .filter((r) => r.room_type !== 'driver')
