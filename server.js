@@ -173,31 +173,34 @@ app.post('/api/bookings', async (req, res) => {
     );
     const bookingId = bookingInsert.rows[0].id;
 
-    for (const dt of dates) {
-      const weekend = isWeekend(dt);
-      for (const room of selectedRooms) {
-        const basePrice = weekend ? room.weekend_price : room.weekday_price;
-        let extraFee = 0;
-
-        // 四人房若僅限2人入住（非包棟且單打四人房可依需求調整），加收 $500
-        if (
+for (const dt of dates) {
+        const weekend = isWeekend(dt);
+        const perPerson = weekend ? 1000 : 800;
+        const hasQuadRoom = selectedRooms.some((r) => r.room_type === 'quad');
+        const applyQuadLowOccupancyFee =
           !isWholeHouse &&
-          room.room_type === 'quad' &&
+          hasQuadRoom &&
           selectedRooms.length === 1 &&
-          guests === 2
-        ) {
-          extraFee = 500;
-        }
-        const nightlyPrice = basePrice + extraFee;
+          guests === 2;
 
-        await client.query(
-          `INSERT INTO booking_rooms (booking_id, room_id, stay_date, extra_guest_fee, nightly_price)
-           VALUES ($1,$2,$3,$4,$5)`,
-          [bookingId, room.id, dt, extraFee, nightlyPrice]
-        );
-        totalAmount += nightlyPrice;
+        // 平日 800/人、假日 1000/人；單訂四人房且僅 2 人入住時，每晚加收 $500
+        const nightBaseTotal = perPerson * guests + (applyQuadLowOccupancyFee ? 500 : 0);
+        const perRoomBase = Math.floor(nightBaseTotal / selectedRooms.length);
+        const remainder = nightBaseTotal - perRoomBase * selectedRooms.length;
+
+        for (let i = 0; i < selectedRooms.length; i++) {
+          const room = selectedRooms[i];
+          const extraFee = (applyQuadLowOccupancyFee && i === 0) ? 500 : 0;
+          const nightlyPrice = perRoomBase + (i === 0 ? remainder : 0);
+
+          await client.query(
+            `INSERT INTO booking_rooms (booking_id, room_id, stay_date, extra_guest_fee, nightly_price)
+             VALUES ($1,$2,$3,$4,$5)`,
+            [bookingId, room.id, dt, extraFee, nightlyPrice]
+          );
+          totalAmount += nightlyPrice;
+        }
       }
-    }
 
     if (isWholeHouse) {
       // 包棟優惠範例：以客房總價 85 折計算，可依實際規則調整
