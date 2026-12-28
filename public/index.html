@@ -94,3 +94,50 @@ document.getElementById('checkBtn').addEventListener('click', async () => {
   </script>
 </body>
 </html>
+function requireAdmin(req, res, next) {
+  const token = req.headers['x-admin-token'] || req.query.token;
+  if (!process.env.ADMIN_TOKEN || token !== process.env.ADMIN_TOKEN) {
+    return res.status(401).json({ error: '未授權的操作' });
+  }
+  next();
+}
+
+// 確認接收訂單
+app.post('/api/bookings/:code/confirm', requireAdmin, async (req, res) => {
+  const { code } = req.params;
+  try {
+    const result = await pool.query(
+      `UPDATE bookings
+       SET status = 'confirmed'
+       WHERE booking_code = $1 AND status != 'cancelled'
+       RETURNING id, booking_code, status`,
+      [code]
+    );
+    if (result.rowCount === 0) {
+      return res.status(404).json({ error: '找不到訂單或訂單已取消' });
+    }
+    res.json({ ok: true, booking: result.rows[0] });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// 取消訂單並釋放房間
+app.post('/api/bookings/:code/cancel', requireAdmin, async (req, res) => {
+  const { code } = req.params;
+  try {
+    const result = await pool.query(
+      `UPDATE bookings
+       SET status = 'cancelled'
+       WHERE booking_code = $1
+       RETURNING id, booking_code, status`,
+      [code]
+    );
+    if (result.rowCount === 0) {
+      return res.status(404).json({ error: '找不到訂單' });
+    }
+    res.json({ ok: true, booking: result.rows[0] });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
