@@ -72,33 +72,35 @@ app.get('/api/availability', async (req, res) => {
   try {
     const dates = enumerateDates(checkIn, checkOut);
     const roomsRes = await pool.query(
-'SELECT * FROM rooms WHERE is_active = TRUE ORDER BY id'
-   const bookedRes = await pool.query(
-  `SELECT br.room_id, br.stay_date
-  `FROM booking_rooms br
-   JOIN bookings b ON b.id = br.booking_id
-   WHERE b.status != 'cancelled' AND br.stay_date = ANY($1::date[])`,
-  [dates]`
-);
+      'SELECT * FROM rooms WHERE is_active = TRUE ORDER BY id'
+    );
+    const bookedRes = await pool.query(
+      `SELECT br.room_id, br.stay_date
+       FROM booking_rooms br
+       JOIN bookings b ON b.id = br.booking_id
+       WHERE b.status != 'cancelled' AND br.stay_date = ANY($1::date[])`,
+      [dates]
+    );
 
-const bookedSet = new Set(
-  bookedRes.rows.map(
-    (r) =>`${r.room_id}_${new Date(r.stay_date).toISOString().slice(0, 10)}` )
-);
+    const bookedSet = new Set(
+      bookedRes.rows.map(
+        (r) => ${r.room_id}_${new Date(r.stay_date).toISOString().slice(0, 10)}
+      )
+    );
 
-const rooms = roomsRes.rows.map((room) => {
-  const available = dates.every((dt) => !bookedSet.has(`${room.id}_${dt}`));
-  return { ...room, available };
-});
+    const rooms = roomsRes.rows.map((room) => {
+      const available = dates.every((dt) => !bookedSet.has(`${room.id}_${dt}`));
+      return { ...room, available };
+    });
 
-const wholeHouseAvailable = rooms
-  .filter((r) => r.room_type !== 'driver')
-  .every((r) => r.available);
+    const wholeHouseAvailable = rooms
+      .filter((r) => r.room_type !== 'driver')
+      .every((r) => r.available);
 
-res.json({ dates, rooms, wholeHouseAvailable });
-} catch (err) {
-  res.status(500).json({ error: err.message });
-}
+    res.json({ dates, rooms, wholeHouseAvailable });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
 });
 
 app.post('/api/bookings', async (req, res) => {
