@@ -1,7 +1,7 @@
-
+{
   "name": "homestay-booking",
   "version": "1.0.0",
-  "description": "Homestay booking backend with PostgreSQL locking and LINE notifications",
+  "description": "Homestay booking backend with PostgreSQL and LINE notification",
   "main": "server.js",
   "scripts": {
     "start": "node server.js"
