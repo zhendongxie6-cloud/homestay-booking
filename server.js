@@ -224,10 +224,10 @@ app.post('/api/bookings', async (req, res) => {
     ].join('\n');
 
     await sendLinePush(process.env.ADMIN_LINE_USER_ID, summary);
-    if (guestLineUserId) {
+   if (guestLineUserId) {
       await sendLinePush(
         guestLineUserId,
-        已收到您的訂房申請（${bookingCode}），30% 訂金為$${depositAmount}，完成款項後將為您確認保留；
+        '已收到您的訂房申請（' + bookingCode + '），30% 訂金為$' + depositAmount + '，完成款項後將為您確認保留；'
       );
     }
 
