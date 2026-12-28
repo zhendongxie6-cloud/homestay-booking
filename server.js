@@ -146,7 +146,7 @@ app.post('/api/bookings', async (req, res) => {
       `INSERT INTO bookings (
         booking_code, guest_name, guest_phone, guest_line_user_id,
         check_in, check_out, is_whole_house, total_guests, total_amount, deposit_amount, notes
-      ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,0,0,$9)
+      ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
       RETURNING id`,
       [bookingCode, guestName, guestPhone, guestLineUserId || null, checkIn, checkOut, Boolean(isWholeHouse), guests, notes]
     );
