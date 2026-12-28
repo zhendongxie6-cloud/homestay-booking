@@ -312,7 +312,7 @@ app.post('/api/bookings/:code/cancel', requireAdmin, async (req, res) => {
 });
 
 
-GET /api/bookings// 管理者查詢最近 50 筆訂單
+// 管理者查詢最近 50 筆訂單
 app.get('/api/bookings', requireAdmin, async (req, res) => {
   try {
     const result = await pool.query(
