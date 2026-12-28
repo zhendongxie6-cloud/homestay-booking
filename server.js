@@ -9,7 +9,7 @@ const PORT = process.env.PORT || 3000;
 
 const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
-  ssl: process.env.DATABASE_URL ? { rejectUnauthorized: false } : false
+  ssl: process.env.DATABASE_URL ? { rejectUnauthorized: false } : false,
 });
 
 app.use(cors());
@@ -30,7 +30,7 @@ function enumerateDates(checkInStr, checkOutStr) {
 }
 
 function isWeekend(dateStr) {
-  // 週五 (5)、週六 (6) 視為假日，可依民宿規則微調
+  // 週五 (5)、週六 (6) 視為假日，可依民宿規則調整
   const day = new Date(`${dateStr}T00:00:00`).getDay();
   return day === 5 || day === 6;
 }
@@ -38,21 +38,20 @@ function isWeekend(dateStr) {
 async function sendLinePush(to, text) {
   const token = process.env.LINE_CHANNEL_ACCESS_TOKEN;
   if (!token || !to) return;
-
   try {
     await fetch('https://api.line.me/v2/bot/message/push', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        Authorization: Bearer ${token}
+        Authorization: `Bearer ${token}`,
       },
       body: JSON.stringify({
         to,
-        messages: [{ type: 'text', text }]
-      })
+        messages: [{ type: 'text', text }],
+      }),
     });
   } catch (err) {
-    console.error('LINE push failed:', err.message);
+    console.error('LINE push failed:', err?.message || err);
   }
 }
 
@@ -70,10 +69,11 @@ app.get('/api/availability', async (req, res) => {
   if (!checkIn || !checkOut || checkIn >= checkOut) {
     return res.status(400).json({ error: '日期區間不正確' });
   }
-
   try {
     const dates = enumerateDates(checkIn, checkOut);
-    const roomsRes = await pool.query('SELECT * FROM rooms WHERE is_active = TRUE ORDER BY id');
+    const roomsRes = await pool.query(
+      'SELECT * FROM rooms WHERE is_active = TRUE ORDER BY id'
+    );
     const bookedRes = await pool.query(
       `SELECT br.room_id, br.stay_date
        FROM booking_rooms br
@@ -82,7 +82,12 @@ app.get('/api/availability', async (req, res) => {
       [dates]
     );
 
-    const bookedSet = new Set(bookedRes.rows.map((r) => `${r.room_id}_${r.stay_date.toISOString().slice(0, 10)}`));
+    const bookedSet = new Set(
+      bookedRes.rows.map(
+        (r) => ${r.room_id}_${new Date(r.stay_date).toISOString().slice(0, 10)}
+      )
+    );
+
     const rooms = roomsRes.rows.map((room) => {
       const available = dates.every((dt) => !bookedSet.has(`${room.id}_${dt}`));
       return { ...room, available };
@@ -108,16 +113,16 @@ app.post('/api/bookings', async (req, res) => {
     roomIds = [],
     isWholeHouse = false,
     totalGuests,
-    notes = ''
+    notes = '',
   } = req.body;
 
   if (!guestName || !guestPhone || !checkIn || !checkOut || checkIn >= checkOut) {
-    return res.status(400).json({ error: '請填寫完整訂房資訊與正確日期' });
+    return res.status(400).json({ error: '請填寫完整的訂房資訊和正確日期' });
   }
 
   const guests = Number(totalGuests || 0);
   if (guests <= 0 || guests > 16) {
-    return res.status(400).json({ error: '包棟與入住人數上限為 16 人' });
+    return res.status(400).json({ error: '包棟與入住人數上限為16人' });
   }
 
   const dates = enumerateDates(checkIn, checkOut);
@@ -126,8 +131,10 @@ app.post('/api/bookings', async (req, res) => {
   try {
     await client.query('BEGIN');
 
-    const allRoomsRes = await client.query('SELECT * FROM rooms WHERE is_active = TRUE ORDER BY id');
-    const allRooms = allRoomsRes.rows;
+    const roomsRes = await client.query(
+      'SELECT * FROM rooms WHERE is_active = TRUE ORDER BY id'
+    );
+    const allRooms = roomsRes.rows;
 
     const selectedRooms = isWholeHouse
       ? allRooms.filter((r) => r.room_type !== 'driver')
@@ -135,10 +142,10 @@ app.post('/api/bookings', async (req, res) => {
 
     if (selectedRooms.length === 0) {
       await client.query('ROLLBACK');
-      return res.status(400).json({ error: '請至少選擇一間房間或包棟' });
+      return res.status(400).json({ error: '請至少選擇一間房或一個包棟' });
     }
 
-    // 檢查並寫入每日房況（利用 UNIQUE (room_id, stay_date) 交易鎖防重疊）
+    // 檢查並寫入每日房況（利用 UNIQUE (room_id, stay_date) 交易鎖定重疊）
     const bookingCode = `HM${Date.now().toString().slice(-8)}`;
     let totalAmount = 0;
 
@@ -146,60 +153,80 @@ app.post('/api/bookings', async (req, res) => {
       `INSERT INTO bookings (
         booking_code, guest_name, guest_phone, guest_line_user_id,
         check_in, check_out, is_whole_house, total_guests, total_amount, deposit_amount, notes
-      ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
+      ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
       RETURNING id`,
-      [bookingCode, guestName, guestPhone, guestLineUserId || null, checkIn, checkOut, Boolean(isWholeHouse), guests, notes]
+      [
+        bookingCode,
+        guestName,
+        guestPhone,
+        guestLineUserId || null,
+        checkIn,
+        checkOut,
+        Boolean(isWholeHouse),
+        guests,
+        0,
+        0,
+        notes,
+      ]
     );
     const bookingId = bookingInsert.rows[0].id;
 
     for (const dt of dates) {
       const weekend = isWeekend(dt);
       for (const room of selectedRooms) {
-        let nightly = weekend ? room.weekend_price : room.weekday_price;
+        const basePrice = weekend ? room.weekend_price : room.weekday_price;
         let extraFee = 0;
 
-        // 四人房若僅 2 人入住（非包棟且單訂四人房情境可依需求調整），加收 $500
-        if (!isWholeHouse && room.room_type === 'quad' && selectedRooms.length === 1 && guests === 2) {
+        // 四人房若僅限2人入住（非包棟且單打四人房可依需求調整），加收 $500
+        if (
+          !isWholeHouse &&
+          room.room_type === 'quad' &&
+          selectedRooms.length === 1 &&
+          guests === 2
+        ) {
           extraFee = 500;
-          nightly += extraFee;
         }
+        const nightlyPrice = basePrice + extraFee;
 
         await client.query(
           `INSERT INTO booking_rooms (booking_id, room_id, stay_date, extra_guest_fee, nightly_price)
-           VALUES ($1, $2, $3, $4, $5)`,
-          [bookingId, room.id, dt, extraFee, nightly]
+           VALUES ($1,$2,$3,$4,$5)`,
+          [bookingId, room.id, dt, extraFee, nightlyPrice]
         );
-        totalAmount += nightly;
+        totalAmount += nightlyPrice;
       }
     }
 
     if (isWholeHouse) {
-      // 包棟優惠價示例：以客房總價 85 折計算，可依實際規則調整
+      // 包棟優惠範例：以客房總價 85 折計算，可依實際規則調整
       totalAmount = Math.round(totalAmount * 0.85);
     }
 
     const depositAmount = Math.round(totalAmount * 0.3);
 
     await client.query(
-      `UPDATE bookings SET total_amount = $1, deposit_amount = $2 WHERE id = $3`,
+      'UPDATE bookings SET total_amount = $1, deposit_amount = $2 WHERE id = $3',
       [totalAmount, depositAmount, bookingId]
     );
 
     await client.query('COMMIT');
 
     const summary = [
-      `【新訂房通知】${bookingCode}`,
+      `【新房通知】${bookingCode}`,
       `姓名：${guestName}（${guestPhone}）`,
-      `日期：${checkIn} ～ ${checkOut}（${dates.length} 晚）`,
-      `房型：${isWholeHouse ? '獨棟包棟' : selectedRooms.map((r) => r.name).join('、')}`,
-      `人數：${guests} 人`,
-      `總金額：${totalAmount}（30% 訂金：${depositAmount}）`,
-      規則：颱風等不可抗力因素方可退訂
+      `日期：${checkIn}~${checkOut}（${dates.length}晚）`,
+      `房型：${isWholeHouse ? '獨家包棟' : selectedRooms.map((r) => r.name).join('、')}`,
+      `人數：${guests}人`,
+      `總金額：$${totalAmount}（30% 訂金：$${depositAmount}）`,
+      `判斷：風等不可抗力因素方可退訂`,
     ].join('\n');
 
     await sendLinePush(process.env.ADMIN_LINE_USER_ID, summary);
     if (guestLineUserId) {
-      await sendLinePush(guestLineUserId, `已收到您的訂房申請（${bookingCode}），30% 訂金為 ${depositAmount}，完成匯款後將為您確認保留。`);
+      await sendLinePush(
+        guestLineUserId,
+        已收到您的訂房申請（${bookingCode}），30% 訂金為$${depositAmount}，完成款項後將為您確認保留；
+      );
     }
 
     res.status(201).json({
@@ -209,12 +236,12 @@ app.post('/api/bookings', async (req, res) => {
       nights: dates.length,
       totalAmount,
       depositAmount,
-      status: 'pending_deposit'
+      status: 'pending_deposit',
     });
   } catch (err) {
     await client.query('ROLLBACK');
     if (err.code === '23505') {
-      return res.status(409).json({ error: '所選日期已有其他客人搶先訂走，請重新查詢房況' });
+      return res.status(409).json({ error: '所選日期已有其他客人搶先訂走，請重新查詢房間情況' });
     }
     res.status(500).json({ error: err.message });
   } finally {
@@ -227,5 +254,5 @@ app.post('/webhook/line', (req, res) => {
 });
 
 app.listen(PORT, () => {
-  console.log(`Server running on :${PORT}`);
+  console.log(`Server running on port ${PORT}`);
 });
