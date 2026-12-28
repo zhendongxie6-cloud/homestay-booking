@@ -72,20 +72,18 @@ app.get('/api/availability', async (req, res) => {
   try {
     const dates = enumerateDates(checkIn, checkOut);
     const roomsRes = await pool.query(
-      'SELECT * FROM rooms WHERE is_active = TRUE ORDER BY id'
-    );
+'SELECT * FROM rooms WHERE is_active = TRUE ORDER BY id'
    const bookedRes = await pool.query(
   `SELECT br.room_id, br.stay_date
-   FROM booking_rooms br
+  `FROM booking_rooms br
    JOIN bookings b ON b.id = br.booking_id
    WHERE b.status != 'cancelled' AND br.stay_date = ANY($1::date[])`,
-  [dates]
+  [dates]`
 );
 
 const bookedSet = new Set(
   bookedRes.rows.map(
-    (r) => ${r.room_id}_${new Date(r.stay_date).toISOString().slice(0, 10)}
-  )
+    (r) =>`${r.room_id}_${new Date(r.stay_date).toISOString().slice(0, 10)}` )
 );
 
 const rooms = roomsRes.rows.map((room) => {
