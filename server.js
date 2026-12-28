@@ -310,3 +310,20 @@ app.post('/api/bookings/:code/cancel', requireAdmin, async (req, res) => {
     res.status(500).json({ error: err.message });
   }
 });
+
+
+GET /api/bookings// 管理者查詢最近 50 筆訂單
+app.get('/api/bookings', requireAdmin, async (req, res) => {
+  try {
+    const result = await pool.query(
+      `SELECT booking_code, guest_name, guest_phone, check_in, check_out,
+              total_guests, total_amount, deposit_amount, status, created_at
+       FROM bookings
+       ORDER BY id DESC
+       LIMIT 50`
+    );
+    res.json({ bookings: result.rows });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
