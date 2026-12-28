@@ -78,14 +78,14 @@
       const data = await res.json();
       resultBox.hidden = false;
       if (!res.ok) {
-        resultBox.textContent = `訂房失敗：${data.error || '請稍後再試'}`;
+       resultBox.textContent = '訂房失敗：' + (data.error || '請稍後再試');
         return;
       }
-      resultBox.textContent =
-        訂房成功！單號：${data.bookingCode}\n +
-        日期：${data.checkIn} ～ ${data.checkOut}（${data.nights} 晚）\n +
-        總金額：$${data.totalAmount}（30% 訂金：$${data.depositAmount}）\n +
-        `狀態：待付訂金`;
+     resultBox.textContent =
+      '訂房成功！單號：' + data.bookingCode + '\n' +
+      '日期：' + data.checkIn + ' ~ ' + data.checkOut + '（' + data.nights + ' 晚）\n' +
+      '總金額：$' + data.totalAmount + '（30% 訂金：$' + data.depositAmount + '）\n' +
+      '狀態：待付訂金';
     });
   </script>
 </body>
