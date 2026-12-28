@@ -48,14 +48,17 @@ document.getElementById('checkBtn').addEventListener('click', async () => {
   const data = await res.json();
   if (!res.ok) return alert(data.error || '查詢失敗');
 
-  roomsBox.innerHTML = data.rooms.map((r) => {
-    const disabled = r.available ? '' : ' disabled';
-    const status = r.available ? '可訂' : '已滿';
-    return '<label class="room-item">' +
-      '<input type="checkbox" class="room-cb" value="' + r.id + '"' + disabled + ' /> ' +
-      r.name + '（' + status + '）' +
-      '</label>';
-  }).join('');
+ const visibleRooms = data.rooms.filter(function (r) {
+     return !String(r.name || '').includes('司機房');
+   });
+   roomsBox.innerHTML = visibleRooms.map(function (r) {
+     const disabled = r.available ? '' : ' disabled';
+     const status = r.available ? '可訂' : '已滿';
+     return '<label class="room-item">' +
+       '<input type="checkbox" class="room-cb" value="' + r.id + '"' + disabled + ' /> ' +
+       r.name + '（' + status + '）' +
+       '</label>';
+   }).join('');
 });
     document.getElementById('bookingForm').addEventListener('submit', async (e) => {
       e.preventDefault();
