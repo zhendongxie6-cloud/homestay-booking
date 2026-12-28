@@ -193,13 +193,13 @@ app.post('/api/bookings', async (req, res) => {
       `日期：${checkIn} ～ ${checkOut}（${dates.length} 晚）`,
       `房型：${isWholeHouse ? '獨棟包棟' : selectedRooms.map((r) => r.name).join('、')}`,
       `人數：${guests} 人`,
-      `總金額：$${totalAmount}（30% 訂金：$${depositAmount}）`,
+      `總金額：${totalAmount}（30% 訂金：${depositAmount}）`,
       規則：颱風等不可抗力因素方可退訂
     ].join('\n');
 
     await sendLinePush(process.env.ADMIN_LINE_USER_ID, summary);
     if (guestLineUserId) {
-      await sendLinePush(guestLineUserId, `已收到您的訂房申請（${bookingCode}），30% 訂金為 $${depositAmount}，完成匯款後將為您確認保留。`);
+      await sendLinePush(guestLineUserId, `已收到您的訂房申請（${bookingCode}），30% 訂金為 ${depositAmount}，完成匯款後將為您確認保留。`);
     }
 
     res.status(201).json({
