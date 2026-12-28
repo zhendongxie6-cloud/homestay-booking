@@ -294,23 +294,32 @@ app.post('/api/bookings/:code/confirm', requireAdmin, async (req, res) => {
 // 取消訂單並釋放房間
 app.post('/api/bookings/:code/cancel', requireAdmin, async (req, res) => {
   const { code } = req.params;
+  const client = await pool.connect();
   try {
-    const result = await pool.query(
+    await client.query('BEGIN');
+    const result = await client.query(
       `UPDATE bookings
        SET status = 'cancelled'
-       WHERE booking_code = $1
+       WHERE booking_code = $1 AND status != 'cancelled'
        RETURNING id, booking_code, status`,
       [code]
     );
     if (result.rowCount === 0) {
-      return res.status(404).json({ error: '找不到訂單' });
+      await client.query('ROLLBACK');
+      return res.status(404).json({ error: '找不到訂單或已取消' });
     }
+    const bookingId = result.rows[0].id;
+    // ⚠️ 若你的佔用表不叫 booking_nights，請把下方表名改成 schema.sql 裡的實際名稱
+    await client.query('DELETE FROM booking_nights WHERE booking_id = $1', [bookingId]);
+    await client.query('COMMIT');
     res.json({ ok: true, booking: result.rows[0] });
   } catch (err) {
+    await client.query('ROLLBACK');
     res.status(500).json({ error: err.message });
+  } finally {
+    client.release();
   }
 });
-
 
 // 管理者查詢最近 50 筆訂單
 app.get('/api/bookings', requireAdmin, async (req, res) => {
