@@ -315,31 +315,10 @@ app.post('/api/bookings/:code/cancel', requireAdmin, async (req, res) => {
   } catch (err) {
     await client.query('ROLLBACK');
     res.status(500).json({ error: err.message });
-  } finally {
+} finally {
     client.release();
   }
 });
-});
-    await client.query('COMMIT');
-    res.json({ ok: true, booking: result.rows[0] });
-  } catch (err) {
-    await client.query('ROLLBACK');
-    res.status(500).json({ error: err.message });
-  } finally {
-    client.release();
-  }
-});
-    await client.query('DELETE FROM booking_nights WHERE booking_id = $1', [bookingId]);
-    await client.query('COMMIT');
-    res.json({ ok: true, booking: result.rows[0] });
-  } catch (err) {
-    await client.query('ROLLBACK');
-    res.status(500).json({ error: err.message });
-  } finally {
-    client.release();
-  }
-});
-
 // 管理者查詢最近 50 筆訂單
 app.get('/api/bookings', requireAdmin, async (req, res) => {
   try {
