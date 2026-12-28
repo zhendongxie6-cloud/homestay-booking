@@ -309,7 +309,16 @@ app.post('/api/bookings/:code/cancel', requireAdmin, async (req, res) => {
       return res.status(404).json({ error: '找不到訂單或已取消' });
     }
     const bookingId = result.rows[0].id;
-    // ⚠️ 若你的佔用表不叫 booking_nights，請把下方表名改成 schema.sql 裡的實際名稱
+    await client.query('DELETE FROM booking_rooms WHERE booking_id = $1', [bookingId]);
+    await client.query('COMMIT');
+    res.json({ ok: true, booking: result.rows[0] });
+  } catch (err) {
+    await client.query('ROLLBACK');
+    res.status(500).json({ error: err.message });
+  } finally {
+    client.release();
+  }
+});
     await client.query('DELETE FROM booking_nights WHERE booking_id = $1', [bookingId]);
     await client.query('COMMIT');
     res.json({ ok: true, booking: result.rows[0] });
