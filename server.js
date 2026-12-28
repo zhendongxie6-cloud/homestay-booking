@@ -319,6 +319,7 @@ app.post('/api/bookings/:code/cancel', requireAdmin, async (req, res) => {
     client.release();
   }
 });
+});
     await client.query('COMMIT');
     res.json({ ok: true, booking: result.rows[0] });
   } catch (err) {
